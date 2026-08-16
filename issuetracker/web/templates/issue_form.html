@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit issue' if issue else 'New issue' }}{% endblock %}
+{% block content %}
+  <h1>{{ 'Edit issue #' ~ issue.id if issue else 'New issue' }}</h1>
+
+  {% if error %}<div class="flash-error">{{ error }}</div>{% endif %}
+
+  {% set f = form or {} %}
+  <form method="post" class="card issue-edit-form">
+    <label class="form-label" for="title">Title</label>
+    <input id="title" type="text" name="title" required class="text-input"
+           value="{{ f.get('title', issue.title if issue else '') }}">
+
+    <label class="form-label" for="topic">Topic (one-liner)</label>
+    <input id="topic" type="text" name="topic" class="text-input"
+           value="{{ f.get('topic', issue.topic if issue else '') }}">
+
+    {% if not issue %}
+      <label class="form-label" for="status">Status</label>
+      <select id="status" name="status" class="text-input">
+        {% for s in ALL_STATUSES %}
+          <option value="{{ s }}" {{ 'selected' if s == 'Open' else '' }}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+
+    <label class="form-label">Tags</label>
+    <div class="tag-checkboxes">
+      {% set current_tags = issue.tags if issue else [] %}
+      {% for t in ALL_TAGS %}
+        <label class="tag-checkbox">
+          <input type="checkbox" name="tags" value="{{ t }}" {{ 'checked' if t in current_tags else '' }}>
+          {{ t }}
+        </label>
+      {% endfor %}
+    </div>
+
+    <label class="form-label" for="description">Description (Markdown supported)</label>
+    <textarea id="description" name="description" rows="14" class="text-area code-area">{{ f.get('description', issue.description if issue else '') }}</textarea>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-confirm">{{ 'Save changes' if issue else 'Create issue' }}</button>
+      <a class="btn" href="{{ url_for('issue_detail', issue_id=issue.id) if issue else url_for('issue_list') }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

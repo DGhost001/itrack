@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Issues{% endblock %}
+{% block content %}
+  <div class="list-toolbar">
+    <form class="search-form" method="get" action="{{ url_for('issue_list') }}">
+      <input type="text" name="q" value="{{ search }}" placeholder="Search title, topic, description…" class="search-input">
+      {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+      {% for s in active_statuses %}<input type="hidden" name="status" value="{{ s }}">{% endfor %}
+      {% for t in active_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
+      <button class="btn" type="submit">Search</button>
+    </form>
+  </div>
+
+  <div class="filter-bar">
+    <div class="state-tabs">
+      <a class="tab {{ 'active' if is_open_tab else '' }}"
+         href="{{ url_for('issue_list', q=search) }}">Open</a>
+      <a class="tab {{ 'active' if is_closed_tab else '' }}"
+         href="{{ url_for('issue_list', q=search, status=['Closed', 'WontFix']) }}">Closed</a>
+      <a class="tab {{ 'active' if is_all_tab else '' }}"
+         href="{{ url_for('issue_list', q=search, all=1) }}">All</a>
+    </div>
+    <div class="tag-chips">
+      {% for t in ALL_TAGS %}
+        {% set is_active = t in active_tags %}
+        <a class="chip {{ 'chip-active' if is_active else '' }}"
+           href="{{ url_for('issue_list', q=search, all=1 if show_all else None, tag=[t] if not is_active else None) }}">{{ t }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="issue-list">
+    {% if not issues %}
+      <div class="empty-state">No issues found.</div>
+    {% endif %}
+    {% for issue in issues %}
+      <div class="issue-row">
+        <div class="issue-main">
+          <a class="issue-title" href="{{ url_for('issue_detail', issue_id=issue.id) }}">{{ issue.title }}</a>
+          <span class="status-badge status-{{ issue.status | replace(' ', '-') | lower }}">{{ issue.status }}</span>
+          {% for t in issue.tags %}<span class="label-pill">{{ t }}</span>{% endfor %}
+          {% if issue.topic %}<div class="issue-topic">{{ issue.topic }}</div>{% endif %}
+        </div>
+        <div class="issue-meta">
+          <span class="issue-id">#{{ issue.id }}</span>
+          <span class="issue-updated">updated {{ issue.updated_at }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

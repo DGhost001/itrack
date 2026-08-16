@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}#{{ issue.id }} {{ issue.title }}{% endblock %}
+{% block content %}
+  <div class="detail-header">
+    <h1>{{ issue.title }} <span class="issue-id-big">#{{ issue.id }}</span></h1>
+    <div class="detail-header-actions">
+      <span class="status-badge status-{{ issue.status | replace(' ', '-') | lower }}">{{ issue.status }}</span>
+      <a class="btn" href="{{ url_for('issue_edit', issue_id=issue.id) }}">Edit</a>
+    </div>
+  </div>
+  {% if issue.topic %}<p class="issue-topic-large">{{ issue.topic }}</p>{% endif %}
+
+  <div class="detail-layout">
+    <div class="detail-main">
+      <section class="card">
+        <h2>Description</h2>
+        <div class="markdown-body">
+          {% if issue.description %}{{ issue.description | markdown | safe }}{% else %}<p class="dim">No description.</p>{% endif %}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Updates</h2>
+        {% if not issue.updates %}<p class="dim">No updates yet.</p>{% endif %}
+        <ul class="timeline">
+          {% for u in issue.updates %}
+            <li class="timeline-item">
+              <div class="timeline-head">
+                <strong>{{ u.title }}</strong>
+                <span class="timeline-time">{{ u.created_at }}</span>
+              </div>
+              {% if u.body %}<div class="markdown-body">{{ u.body | markdown | safe }}</div>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <form method="post" action="{{ url_for('issue_comment', issue_id=issue.id) }}" class="stacked-form">
+          <input type="text" name="title" placeholder="Update title" required class="text-input">
+          <textarea name="body" rows="4" placeholder="Update details (Markdown supported)" class="text-area"></textarea>
+          <button class="btn btn-confirm" type="submit">Add update</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Status history</h2>
+        <ul class="history-list">
+          {% for h in issue.status_history %}
+            <li>{{ h.changed_at }} — {{ h.old_status or "(created)" }} → <strong>{{ h.new_status }}</strong></li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <aside class="detail-sidebar">
+      <div class="sidebar-box">
+        <h3>Status</h3>
+        <form method="post" action="{{ url_for('issue_status', issue_id=issue.id) }}">
+          <select name="status" class="text-input" onchange="this.form.submit()">
+            {% for s in ALL_STATUSES %}
+              <option value="{{ s }}" {{ 'selected' if s == issue.status else '' }}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <div class="sidebar-box">
+        <h3>Tags</h3>
+        <div class="tag-list">
+          {% for t in issue.tags %}
+            <form method="post" action="{{ url_for('issue_tags', issue_id=issue.id) }}" class="inline-form">
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="tag" value="{{ t }}">
+              <button type="submit" class="label-pill label-pill-removable" title="Remove tag">{{ t }} &times;</button>
+            </form>
+          {% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('issue_tags', issue_id=issue.id) }}" class="inline-form-row">
+          <input type="hidden" name="action" value="add">
+          <input type="text" name="tag" list="all-tags" placeholder="Add tag" class="text-input">
+          <button type="submit" class="btn">Add</button>
+        </form>
+        <datalist id="all-tags">
+          {% for t in ALL_TAGS %}<option value="{{ t }}">{% endfor %}
+        </datalist>
+      </div>
+
+      <div class="sidebar-box">
+        <h3>Meta</h3>
+        <div class="meta-line">Created: {{ issue.created_at }}</div>
+        <div class="meta-line">Updated: {{ issue.updated_at }}</div>
+      </div>
+
+      <div class="sidebar-box">
+        <form method="post" action="{{ url_for('issue_delete', issue_id=issue.id) }}"
+              onsubmit="return confirm('Delete this issue permanently?');">
+          <button type="submit" class="btn btn-danger">Delete issue</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+{% endblock %}

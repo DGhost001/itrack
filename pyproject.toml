@@ -1,0 +1,24 @@
+[project]
+name = "issuetracker"
+version = "0.1.0"
+description = "Local, file-based issue tracker for a project, with CLI and web UI"
+requires-python = ">=3.9"
+dependencies = [
+    "click>=8.1",
+    "flask>=3.0",
+    "markdown>=3.5",
+    "rich>=13.0",
+]
+
+[project.scripts]
+itrack = "issuetracker.cli:cli"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["issuetracker*"]
+
+[tool.setuptools.package-data]
+issuetracker = ["web/templates/*.html", "web/static/*.css"]
