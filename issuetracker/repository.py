@@ -34,6 +34,32 @@ def list_tags(conn: sqlite3.Connection) -> List[str]:
     return [r["name"] for r in rows]
 
 
+def list_tags_for_topic(conn: sqlite3.Connection, topic: str) -> List[str]:
+    """Tags that are actually assigned to at least one issue in `topic`."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT t.name FROM tags t
+        JOIN issue_tags it ON it.tag_id = t.id
+        JOIN issues i ON i.id = it.issue_id
+        WHERE i.topic = ? COLLATE NOCASE
+        ORDER BY t.name COLLATE NOCASE
+        """,
+        (topic,),
+    ).fetchall()
+    return [r["name"] for r in rows]
+
+
+def list_topics(conn: sqlite3.Connection) -> List[str]:
+    rows = conn.execute(
+        """
+        SELECT DISTINCT topic FROM issues
+        WHERE topic IS NOT NULL AND topic != ''
+        ORDER BY topic COLLATE NOCASE
+        """
+    ).fetchall()
+    return [r["topic"] for r in rows]
+
+
 def _get_or_create_tag(conn: sqlite3.Connection, name: str) -> int:
     name = name.strip()
     row = conn.execute(
@@ -171,6 +197,7 @@ def list_issues(
     conn: sqlite3.Connection,
     statuses: Optional[Sequence[str]] = None,
     tags: Optional[Sequence[str]] = None,
+    topic: Optional[str] = None,
     search: Optional[str] = None,
     include_full: bool = False,
 ) -> List[Issue]:
@@ -190,6 +217,10 @@ def list_issues(
         placeholders = ",".join("?" for _ in statuses)
         where.append(f"i.status IN ({placeholders})")
         params.extend(statuses)
+
+    if topic:
+        where.append("i.topic = ? COLLATE NOCASE")
+        params.append(topic)
 
     if search:
         where.append("(i.title LIKE ? OR i.topic LIKE ? OR i.description LIKE ?)")

@@ -120,7 +120,7 @@ a:hover { text-decoration: underline; }
   color: var(--text-dim);
   font-size: 12px;
 }
-.chip:hover { text-decoration: none; background: #dfe1e6; }
+.chip:hover { text-decoration: none; filter: brightness(0.95); }
 .chip-active { background: var(--purple); color: #fff; }
 
 .issue-list { border: 1px solid var(--border); border-radius: 4px; background: #fff; }
@@ -164,7 +164,7 @@ a:hover { text-decoration: underline; }
   border: none;
 }
 .label-pill-removable { cursor: pointer; font: inherit; }
-.label-pill-removable:hover { background: #d9d3fb; }
+.label-pill-removable:hover { filter: brightness(0.95); }
 
 .empty-state {
   padding: 40px;

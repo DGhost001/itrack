@@ -69,7 +69,7 @@
             <form method="post" action="{{ url_for('issue_tags', issue_id=issue.id) }}" class="inline-form">
               <input type="hidden" name="action" value="remove">
               <input type="hidden" name="tag" value="{{ t }}">
-              <button type="submit" class="label-pill label-pill-removable" title="Remove tag">{{ t }} &times;</button>
+              <button type="submit" class="label-pill label-pill-removable" style="{{ tag_style(t) }}" title="Remove tag">{{ t }} &times;</button>
             </form>
           {% endfor %}
         </div>

@@ -7,6 +7,12 @@
       {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
       {% for s in active_statuses %}<input type="hidden" name="status" value="{{ s }}">{% endfor %}
       {% for t in active_tags %}<input type="hidden" name="tag" value="{{ t }}">{% endfor %}
+      <select name="topic" class="text-input" style="width:auto" onchange="this.form.submit()">
+        <option value="">All topics</option>
+        {% for topic in ALL_TOPICS %}
+          <option value="{{ topic }}" {{ 'selected' if topic == active_topic else '' }}>{{ topic }}</option>
+        {% endfor %}
+      </select>
       <button class="btn" type="submit">Search</button>
     </form>
   </div>
@@ -14,17 +20,18 @@
   <div class="filter-bar">
     <div class="state-tabs">
       <a class="tab {{ 'active' if is_open_tab else '' }}"
-         href="{{ url_for('issue_list', q=search) }}">Open</a>
+         href="{{ url_for('issue_list', q=search, tag=active_tags|list or None, topic=active_topic or None) }}">Open</a>
       <a class="tab {{ 'active' if is_closed_tab else '' }}"
-         href="{{ url_for('issue_list', q=search, status=['Closed', 'WontFix']) }}">Closed</a>
+         href="{{ url_for('issue_list', q=search, status=['Closed', 'WontFix'], tag=active_tags|list or None, topic=active_topic or None) }}">Closed</a>
       <a class="tab {{ 'active' if is_all_tab else '' }}"
-         href="{{ url_for('issue_list', q=search, all=1) }}">All</a>
+         href="{{ url_for('issue_list', q=search, all=1, tag=active_tags|list or None, topic=active_topic or None) }}">All</a>
     </div>
     <div class="tag-chips">
       {% for t in ALL_TAGS %}
         {% set is_active = t in active_tags %}
         <a class="chip {{ 'chip-active' if is_active else '' }}"
-           href="{{ url_for('issue_list', q=search, all=1 if show_all else None, tag=[t] if not is_active else None) }}">{{ t }}</a>
+           {% if not is_active %}style="{{ tag_style(t) }}"{% endif %}
+           href="{{ url_for('issue_list', q=search, all=1 if show_all else None, status=active_statuses|list or None, topic=active_topic or None, tag=[t] if not is_active else None) }}">{{ t }}</a>
       {% endfor %}
     </div>
   </div>
@@ -38,7 +45,7 @@
         <div class="issue-main">
           <a class="issue-title" href="{{ url_for('issue_detail', issue_id=issue.id) }}">{{ issue.title }}</a>
           <span class="status-badge status-{{ issue.status | replace(' ', '-') | lower }}">{{ issue.status }}</span>
-          {% for t in issue.tags %}<span class="label-pill">{{ t }}</span>{% endfor %}
+          {% for t in issue.tags %}<span class="label-pill" style="{{ tag_style(t) }}">{{ t }}</span>{% endfor %}
           {% if issue.topic %}<div class="issue-topic">{{ issue.topic }}</div>{% endif %}
         </div>
         <div class="issue-meta">

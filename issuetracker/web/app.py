@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from flask import Flask, g, redirect, render_template, request, url_for
@@ -12,6 +13,13 @@ from ..constants import CLOSED_STATUSES, DEFAULT_TAGS, STATUSES
 from ..markdown_render import render_html
 
 
+def _tag_style(name: str) -> str:
+    """Deterministic background/text color for a tag, derived from its name."""
+    digest = hashlib.md5(name.strip().lower().encode("utf-8")).hexdigest()
+    hue = int(digest[:8], 16) % 360
+    return f"background-color: hsl({hue}, 65%, 90%); color: hsl({hue}, 55%, 28%);"
+
+
 def create_app(db_path: Path) -> Flask:
     app = Flask(__name__)
     app.config["ISSUES_DB_PATH"] = db_path
@@ -19,6 +27,10 @@ def create_app(db_path: Path) -> Flask:
     @app.template_filter("markdown")
     def markdown_filter(text):
         return render_html(text or "")
+
+    @app.template_global("tag_style")
+    def tag_style(name: str) -> str:
+        return _tag_style(name)
 
     def get_conn():
         if "conn" not in g:
@@ -33,7 +45,11 @@ def create_app(db_path: Path) -> Flask:
 
     @app.context_processor
     def inject_globals():
-        return {"ALL_STATUSES": STATUSES, "ALL_TAGS": repo.list_tags(get_conn())}
+        return {
+            "ALL_STATUSES": STATUSES,
+            "ALL_TAGS": repo.list_tags(get_conn()),
+            "ALL_TOPICS": repo.list_topics(get_conn()),
+        }
 
     @app.route("/")
     def index():
@@ -44,6 +60,7 @@ def create_app(db_path: Path) -> Flask:
         conn = get_conn()
         statuses = request.args.getlist("status")
         tags = request.args.getlist("tag")
+        topic = request.args.get("topic") or None
         search = request.args.get("q") or None
         show_all = request.args.get("all") == "1"
 
@@ -52,13 +69,26 @@ def create_app(db_path: Path) -> Flask:
             effective_statuses = [s for s in STATUSES if s not in CLOSED_STATUSES]
 
         issues = repo.list_issues(
-            conn, statuses=effective_statuses or None, tags=tags or None, search=search
+            conn,
+            statuses=effective_statuses or None,
+            tags=tags or None,
+            topic=topic,
+            search=search,
         )
+        if topic:
+            scoped_tags = set(repo.list_tags_for_topic(conn, topic))
+            # Keep any already-active tag visible so it stays clickable to deselect,
+            # even if it has no issues in this topic.
+            filter_tags = [t for t in repo.list_tags(conn) if t in scoped_tags or t in tags]
+        else:
+            filter_tags = repo.list_tags(conn)
         return render_template(
             "issue_list.html",
             issues=issues,
+            ALL_TAGS=filter_tags,
             active_statuses=set(statuses),
             active_tags=set(tags),
+            active_topic=topic or "",
             search=search or "",
             show_all=show_all,
             is_open_tab=not statuses and not show_all,
