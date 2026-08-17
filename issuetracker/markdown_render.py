@@ -2,18 +2,53 @@
 
 from __future__ import annotations
 
+import re
+
 import markdown as md_lib
+from markdown.extensions import Extension
+from markdown.treeprocessors import Treeprocessor
 
 from .models import Issue
 
 _MD_EXTENSIONS = ["fenced_code", "tables", "nl2br", "sane_lists"]
+
+_TASK_RE = re.compile(r"^\[(x|X| *)\]\s+")
+_CHECKBOX_CHECKED = "☑"  # ☑
+_CHECKBOX_UNCHECKED = "☐"  # ☐
+
+
+class _TaskListTreeprocessor(Treeprocessor):
+    """Turns leading `[ ]` / `[x]` in list items into static unicode checkboxes."""
+
+    def run(self, root):
+        for li in root.iter("li"):
+            # Tight lists put the item's text directly on <li>; loose lists
+            # (items separated by blank lines) wrap it in a child <p> instead,
+            # leaving only whitespace on <li> itself.
+            has_own_text = li.text and li.text.strip()
+            container = li if has_own_text or not len(li) or li[0].tag != "p" else li[0]
+            if not container.text:
+                continue
+            match = _TASK_RE.match(container.text)
+            if not match:
+                continue
+            box = _CHECKBOX_CHECKED if match.group(1).lower() == "x" else _CHECKBOX_UNCHECKED
+            container.text = f"{box} {container.text[match.end():]}"
+
+
+class _TaskListExtension(Extension):
+    def extendMarkdown(self, md):
+        md.treeprocessors.register(_TaskListTreeprocessor(md), "tasklist", 5)
+
+
+_TASK_LIST_EXTENSION = _TaskListExtension()
 
 
 def render_html(text: str) -> str:
     """Render a markdown string to HTML (used by the web UI)."""
     if not text:
         return ""
-    return md_lib.markdown(text, extensions=_MD_EXTENSIONS)
+    return md_lib.markdown(text, extensions=[*_MD_EXTENSIONS, _TASK_LIST_EXTENSION])
 
 
 def issue_to_markdown(issue: Issue, include_history: bool = True) -> str:
