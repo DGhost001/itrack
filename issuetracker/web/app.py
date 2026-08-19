@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 from flask import Flask, g, redirect, render_template, request, url_for
@@ -11,6 +12,9 @@ from .. import db as db_module
 from .. import repository as repo
 from ..constants import CLOSED_STATUSES, DEFAULT_TAGS, STATUSES
 from ..markdown_render import render_html
+
+
+_ISSUE_REF_RE = re.compile(r"^#(\d+)$")
 
 
 def _tag_style(name: str) -> str:
@@ -63,6 +67,11 @@ def create_app(db_path: Path) -> Flask:
         topic = request.args.get("topic") or None
         search = request.args.get("q") or None
         show_all = request.args.get("all") == "1"
+
+        if search:
+            ref_match = _ISSUE_REF_RE.match(search.strip())
+            if ref_match and repo.get_issue(conn, int(ref_match.group(1))) is not None:
+                return redirect(url_for("issue_detail", issue_id=int(ref_match.group(1))))
 
         effective_statuses = statuses
         if not effective_statuses and not show_all:
