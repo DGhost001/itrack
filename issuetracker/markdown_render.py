@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as etree
 
 import markdown as md_lib
 from markdown.extensions import Extension
+from markdown.inlinepatterns import InlineProcessor
 from markdown.treeprocessors import Treeprocessor
 
 from .models import Issue
@@ -15,6 +17,8 @@ _MD_EXTENSIONS = ["fenced_code", "tables", "nl2br", "sane_lists"]
 _TASK_RE = re.compile(r"^\[(x|X| *)\]\s+")
 _CHECKBOX_CHECKED = "☑"  # ☑
 _CHECKBOX_UNCHECKED = "☐"  # ☐
+
+_ISSUE_REF_PATTERN = r"(?<!\w)#(\d+)\b"
 
 
 class _TaskListTreeprocessor(Treeprocessor):
@@ -44,11 +48,35 @@ class _TaskListExtension(Extension):
 _TASK_LIST_EXTENSION = _TaskListExtension()
 
 
+class _IssueRefInlineProcessor(InlineProcessor):
+    """Turns '#123' references into links to that issue's detail page."""
+
+    def handleMatch(self, m, data):
+        issue_id = m.group(1)
+        el = etree.Element("a")
+        el.set("href", f"/issues/{issue_id}")
+        el.set("class", "issue-ref")
+        el.text = f"#{issue_id}"
+        return el, m.start(0), m.end(0)
+
+
+class _IssueRefExtension(Extension):
+    def extendMarkdown(self, md):
+        md.inlinePatterns.register(
+            _IssueRefInlineProcessor(_ISSUE_REF_PATTERN, md), "issueref", 175
+        )
+
+
+_ISSUE_REF_EXTENSION = _IssueRefExtension()
+
+
 def render_html(text: str) -> str:
     """Render a markdown string to HTML (used by the web UI)."""
     if not text:
         return ""
-    return md_lib.markdown(text, extensions=[*_MD_EXTENSIONS, _TASK_LIST_EXTENSION])
+    return md_lib.markdown(
+        text, extensions=[*_MD_EXTENSIONS, _TASK_LIST_EXTENSION, _ISSUE_REF_EXTENSION]
+    )
 
 
 def issue_to_markdown(issue: Issue, include_history: bool = True) -> str:
