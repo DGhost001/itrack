@@ -94,3 +94,68 @@ use; not meant to be exposed publicly.
 
 SQLite tables: `issues`, `tags`, `issue_tags`, `updates`, `status_history`.
 See `issuetracker/db.py` for the schema.
+
+## Using itrack as an agent skill
+
+If your AI coding tool supports the "skills" convention (a directory with a
+`SKILL.md` that gets loaded into the agent's context on demand), you can
+package `itrack` as one so an agent knows how to drive it without
+rediscovering the CLI from scratch each session.
+
+Create a `SKILL.md` and put it in whatever skills directory your tooling
+looks in — typically a user-wide location for a skill you want available in
+every project, or a `skills` folder inside a specific repo for one scoped
+to that project. Give the file YAML frontmatter with a `name` and a
+`description` (the agent uses the description to decide when the skill is
+relevant), followed by usage instructions in Markdown:
+
+```markdown
+---
+name: itrack
+description: Manage this project's local issue tracker via the `itrack`
+  CLI — create, list, filter, comment on, retag, and change the status of
+  issues. Use whenever asked to log a bug, check open issues, update an
+  issue's status, or otherwise work with the local issue tracker.
+---
+
+# itrack
+
+`itrack` is driven entirely from the command line; see `itrack --help` and
+`itrack <command> --help` for full flag docs.
+
+## Finding the store
+
+Like git, `itrack` walks up from the current directory looking for
+`.issues/issues.db`. If no store is found, ask before running `itrack
+init` — it adds a new, uncommitted directory to the project.
+
+## Command reference
+
+itrack create --title T [--topic T] [--tag T]... [--description TEXT | --description-file F]
+itrack list [--status S]... [--tag T]... [--search STR] [--all] [--json]
+itrack show ID [--markdown | --json]
+itrack edit ID [--title T] [--topic T] [--description TEXT|--description-file F] [--tag T]...
+itrack status ID "New Status"
+itrack comment ID --title T [--body TEXT | --body-file F]
+itrack tag add|remove ID TAG_NAME
+itrack delete ID [--yes]
+
+Valid statuses (quote the multi-word ones): Open, Proposed for Closure,
+Closed, WontFix, Postponed.
+
+## Gotchas
+
+- `list` hides `Closed`/`WontFix` by default; pass `--all` or an explicit
+  `--status` to see everything.
+- Prefer `--json` on `list`/`show` over parsing the table output.
+- `edit --tag` replaces the whole tag set rather than adding to it; use
+  `tag add`/`tag remove` for incremental changes.
+- Write multi-line Markdown to a file and pass it via
+  `--description-file`/`--body-file` (or `-` for stdin) rather than
+  inlining it as a shell argument, to avoid quoting issues with embedded
+  newlines.
+```
+
+Keep the skill focused on what an agent needs to act correctly — the
+command surface, how the store is located, and any non-obvious behavior —
+rather than duplicating this whole README.
